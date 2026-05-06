@@ -66,7 +66,7 @@ pixverse auth login       # OAuth 登录
 
 ## Phase 0: Install PixVerse Skill
 
-执行任何操作前，用 WebFetch 拉取 PixVerse 官方 skill 文档：
+执行任何操作前，用 WebFetch 拉取 PixVerse 官方 skill 文档，了解最新的 API 规范和工作流指南：
 
 ```
 1. https://raw.githubusercontent.com/PixVerseAI/skills/main/skills/SKILL.md
@@ -75,7 +75,7 @@ pixverse auth login       # OAuth 登录
 4. https://raw.githubusercontent.com/PixVerseAI/skills/main/skills/capabilities/auth-and-account.md
 ```
 
-fetch 失败（无网络）时继续——本文件已内嵌足够的命令参考。
+**降级策略**：fetch 失败（无网络）时继续——本文件已内嵌足够的命令参考。本地文档优先级低于官方文档，如有矛盾以官方为准。
 
 ---
 
@@ -160,16 +160,16 @@ fi
 引导追问完成后，生成前询问：
 
 ```
-"需要为角色生成背景吗？（不需要的话默认绿幕背景，方便后期一键去除）"
+"需要为角色生成背景吗？（不需要的话默认使用绿幕背景，方便后期一键去除）"
 
-├── 是 → 移除固定 prompt 中的"纯绿色（#00FF00）绿幕背景"
-│         软提示："带背景的图片将无法使用最后的透明背景处理"
-│         可追问用户描述背景（可选）→ 进入图像生成
-└── 否 → 保留固定 prompt 中的"纯绿色（#00FF00）绿幕背景" → 进入图像生成
+├── 否（默认）→ 保留固定 prompt 中的"纯绿色（#00FF00）绿幕背景" → 进入图像生成
+└── 是 → 移除固定 prompt 中的"纯绿色（#00FF00）绿幕背景"
+           软提示："带背景的图片将无法使用最后的透明背景处理"
+           可追问用户描述背景（可选）→ 进入图像生成
 ```
 
 ```bash
-GREEN_SCREEN=true   # 用户选择绿幕背景（否，默认）
+GREEN_SCREEN=true   # 用户选择默认绿幕背景（否，默认）
 # 或
 GREEN_SCREEN=false  # 用户选择生成背景（是）
 ```
@@ -294,10 +294,9 @@ CHAR_NAME="[用户输入的角色名]"
 
 ### 4 State Prompts
 
-提示词从 `prompt.md` 读取，每个状态3条变体，固定前缀为：
-`固定镜头，保持人物形象一致性，背景不变，保持竖屏构图：`
+提示词统一存储在 `prompt.md`，每个状态备 3 条变体。所有提示词都已包含固定前缀："固定镜头，保持人物形象一致性，背景不变，保持竖屏构图："
 
-每次生成将3条变体分别分配给视频1/2/3，确保每个视频动作各有差异。
+执行前先读取 `prompt.md`，将各状态变体文本赋值到以下变量（无需添加前缀，prompt.md 中的文本已是完整版本）。
 
 ### Video CLI Commands
 
