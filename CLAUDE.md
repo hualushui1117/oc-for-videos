@@ -2,7 +2,7 @@
 
 ## First Things To Read
 
-- `SKILL.md` — complete workflow reference (image gen → video gen → transparent bg)
+- `SKILL.md` — complete workflow reference (image gen → lore → video gen)
 - `docs/workflow-image-generation.md` — image generation design details
 - `docs/workflow-video-generation.md` — video generation design details
 
@@ -12,7 +12,6 @@
 npm install -g pixverse   # Node.js >= 20
 pixverse auth login       # OAuth device flow
 jq                        # JSON parser (macOS: brew install jq)
-ffmpeg                    # required only for transparent background post-processing
 ```
 
 ## Entry Point
@@ -28,5 +27,5 @@ The skill is also available as a Claude Code slash command:
 ## Tool Notes
 
 - Always use `--json` flag for every `pixverse` call
-- Use `Bash` tool to run `pixverse` and `ffmpeg` commands
+- Use `Bash` tool to run `pixverse` commands
 - Use `WebFetch` to fetch PixVerse upstream skill docs in Phase 0
