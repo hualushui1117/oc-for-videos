@@ -353,31 +353,58 @@ EOF
 └── 10～15 秒 → 生成 5 条（video1～video5.mp4）
 ```
 
-Claude 读取 `output/$CHAR_NAME/${CHAR_NAME}_设定.txt`，自动生成 N 条动作描述 prompt（不展示给用户）。每条描述一个独立动作或情绪片段。
+Claude 读取 `output/$CHAR_NAME/${CHAR_NAME}_设定.txt`，**始终自动生成 10 条**动作描述 prompt（不展示给用户）。每条描述一个独立动作或情绪片段。
+
+- **5～10 秒（N=10）**：全部使用 10 条 prompt
+- **10～15 秒（N=5）**：从 10 条 prompt 中随机抽取 5 条使用
 
 ```bash
 CHAR_IMG="output/$CHAR_NAME/image/character.png"
-# 以 N=5 为示例，N=10 时同理扩展
 
-V1_ID=$(pixverse create transition --images "$CHAR_IMG" "$CHAR_IMG" \
-  --prompt "[动作描述1]" --quality 1080p --duration $DURATION --no-wait --json | jq -r '.video_id')
-V2_ID=$(pixverse create transition --images "$CHAR_IMG" "$CHAR_IMG" \
-  --prompt "[动作描述2]" --quality 1080p --duration $DURATION --no-wait --json | jq -r '.video_id')
-V3_ID=$(pixverse create transition --images "$CHAR_IMG" "$CHAR_IMG" \
-  --prompt "[动作描述3]" --quality 1080p --duration $DURATION --no-wait --json | jq -r '.video_id')
-V4_ID=$(pixverse create transition --images "$CHAR_IMG" "$CHAR_IMG" \
-  --prompt "[动作描述4]" --quality 1080p --duration $DURATION --no-wait --json | jq -r '.video_id')
-V5_ID=$(pixverse create transition --images "$CHAR_IMG" "$CHAR_IMG" \
-  --prompt "[动作描述5]" --quality 1080p --duration $DURATION --no-wait --json | jq -r '.video_id')
+# 固定前缀
+FIXED_PREFIX="保持人物形象一致性，保持场景不变，保持竖屏结构"
 
-for ID in $V1_ID $V2_ID $V3_ID $V4_ID $V5_ID; do pixverse task wait $ID --json; done
+# Claude 始终生成 10 条动作描述，拼接固定前缀后存入数组
+ALL_PROMPTS=(
+  "${FIXED_PREFIX}，[动作描述1]"
+  "${FIXED_PREFIX}，[动作描述2]"
+  "${FIXED_PREFIX}，[动作描述3]"
+  "${FIXED_PREFIX}，[动作描述4]"
+  "${FIXED_PREFIX}，[动作描述5]"
+  "${FIXED_PREFIX}，[动作描述6]"
+  "${FIXED_PREFIX}，[动作描述7]"
+  "${FIXED_PREFIX}，[动作描述8]"
+  "${FIXED_PREFIX}，[动作描述9]"
+  "${FIXED_PREFIX}，[动作描述10]"
+)
+
+# N=10 时使用全部；N=5 时随机抽取 5 条
+if [ "$N" -eq 5 ]; then
+  SELECTED_PROMPTS=($(python3 -c "
+import random, sys
+prompts = sys.argv[1:]
+print('\n'.join(random.sample(prompts, 5)))
+" "${ALL_PROMPTS[@]}"))
+else
+  SELECTED_PROMPTS=("${ALL_PROMPTS[@]}")
+fi
+
+# 并行提交 N 个任务
+VIDEO_IDS=()
+for i in "${!SELECTED_PROMPTS[@]}"; do
+  VID_ID=$(pixverse create transition --images "$CHAR_IMG" "$CHAR_IMG" \
+    --prompt "${SELECTED_PROMPTS[$i]}" --quality 1080p --duration $DURATION --no-wait --json | jq -r '.video_id')
+  VIDEO_IDS+=("$VID_ID")
+done
+
+for ID in "${VIDEO_IDS[@]}"; do pixverse task wait $ID --json; done
 
 mkdir -p "output/$CHAR_NAME/videos"
-for PAIR in "$V1_ID:video1" "$V2_ID:video2" "$V3_ID:video3" "$V4_ID:video4" "$V5_ID:video5"; do
-  VID_ID="${PAIR%%:*}"; VID_NAME="${PAIR##*:}"
+for i in "${!VIDEO_IDS[@]}"; do
+  VID_NUM=$((i + 1))
   TMP=$(mktemp -d)
-  pixverse asset download "$VID_ID" --dest "$TMP" --json
-  mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/${VID_NAME}.mp4"
+  pixverse asset download "${VIDEO_IDS[$i]}" --dest "$TMP" --json
+  mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/video${VID_NUM}.mp4"
   rm -rf "$TMP"
 done
 ```
