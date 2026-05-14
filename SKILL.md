@@ -1,5 +1,5 @@
 ---
-name: pixverse-character-animation-generator
+name: oc-for-videos
 description: >
   Generate AI character reference images, character lore, and animation videos
   (short 4-state loops or long story clips) from a text description or uploaded
@@ -365,7 +365,7 @@ CHAR_IMG="output/$CHAR_NAME/image/character.png"
 if [ "$DURATION" -le 10 ]; then N=10; else N=5; fi
 
 # 固定前缀
-FIXED_PREFIX="保持人物形象一致性，保持场景不变，保持竖屏结构"
+FIXED_PREFIX="保持人物形象一致性，固定镜头，保持场景不变，保持竖屏结构"
 
 # Claude 始终生成 10 条动作描述，拼接固定前缀后存入数组
 ALL_PROMPTS=(
