@@ -12,6 +12,7 @@
 npm install -g pixverse   # Node.js >= 20
 pixverse auth login       # OAuth device flow
 jq                        # JSON parser (macOS: brew install jq)
+ffmpeg                    # Frame extraction (macOS: brew install ffmpeg)
 ```
 
 ## Entry Point
