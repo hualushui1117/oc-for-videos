@@ -41,7 +41,7 @@ brew install ffmpeg       # macOS；Linux: apt install ffmpeg
 
 1. **每次 PixVerse 调用必须加 `--json`**
 2. **图像规格**：9:16，1080p，prompt 直接用用户描述，无固定前缀
-3. **视频使用 Transition 模式**：首尾帧都上传相同参考图，通过 prompt 驱动动作
+3. **视频使用 Transition 模式**：Talk/Listen/idle主视频首尾帧相同；过度1无尾帧（图生视频）；过度2首帧为前过度-尾帧图，尾帧为参考图
 4. **视频并行提交**：所有任务用 `--no-wait` 同时提交，统一等待
 5. **生成背景设定后必须让用户确认**，确认后保存为 txt 文件
 6. **视频 prompt 不向用户展示**，直接执行生成

@@ -15,7 +15,7 @@
 
 ### 生成数量
 - **短视频**：过度1 + talk1 + talk2 + listen1 + listen2 + 过度2，共 6 条；另附 1 张帧截图（前过度-尾帧图）
-- **长视频**：idel主视频（固定 10s）+ story 视频（5～10 秒生成 10 条，11～15 秒生成 5 条）
+- **长视频**：idle主视频（固定 10s）+ story 视频（5～10 秒生成 10 条，11～15 秒生成 5 条）
 
 ---
 
@@ -115,7 +115,7 @@ ffmpeg -sseof -0.1 -i "output/[角色名]/videos/过度1.mp4" \
 └── 11～15 秒 → 生成 5 条 story 视频
 ```
 
-无论时长，**始终额外生成 1 条 idel主视频**（10s，transition 首尾帧一致，可循环播放）。
+无论时长，**始终额外生成 1 条 idle主视频**（10s，transition 首尾帧一致，可循环播放）。
 
 ### Prompt 自动生成
 
@@ -135,23 +135,25 @@ ffmpeg -sseof -0.1 -i "output/[角色名]/videos/过度1.mp4" \
 - **5～10 秒（含 10 秒，生成 10 条视频）**：全部使用 10 条 prompt
 - **11～15 秒（生成 5 条视频）**：从 10 条 prompt 中随机抽取 5 条使用
 
-**idel主视频 prompt**：Claude 根据人设自动生成，要求动作可循环、符合角色性格的自然待机状态，固定前缀相同。
+**idle主视频 prompt**：Claude 根据人设自动生成，要求动作可循环、符合角色性格的自然待机状态，固定前缀相同。
 
 ### 技术方案：Pixverse Transition 模式
 
-首尾帧上传相同参考图，通过 prompt 驱动动作。idel主视频同样使用 transition 模式，固定 10s。
+首尾帧上传相同参考图，通过 prompt 驱动动作。idle主视频同样使用 transition 模式，固定 10s。
 
 ### 工作流链路
 
 ```
 读取 [角色名]_设定.txt
  │
- └── Claude 自动生成 N 条 story prompt + 1 条 idel主视频 prompt（均不展示）
+ └── Claude 自动生成 N 条 story prompt + 1 条 idle主视频 prompt（均不展示）
       │
       └── 并行提交 N+1 个 Pixverse 任务
            │
-           └── 生成完毕，展示 idel主视频 + N 个 story 视频
-```
+           └── 生成完毕，展示 idle主视频 + N 个 story 视频
+                │
+                ├── 用户满意 ──────────────────→ 完成
+                │
                 └── 用户不满意
                      └── 对单个视频重生（每个视频最多 ×1）
 ```
@@ -183,6 +185,6 @@ output/
       ├── image/
       │   └── character.png
       └── videos/
-           ├── idel主视频.mp4（10s，循环待机）
+           ├── idle主视频.mp4（10s，循环待机）
            └── video1.mp4 / video2.mp4 / … / videoN.mp4
 ```
