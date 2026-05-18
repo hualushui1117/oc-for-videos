@@ -57,7 +57,7 @@ brew install ffmpeg       # macOS；Linux: apt install ffmpeg
 图像重生次数:    0（上限 3）
 视频类型:        short / long
 视频时长:        short: 固定（talk/listen 3s，过度 3s）
-                 long:  [用户选择的秒数]
+                 long:  agent 自动决定（5～10s）
 视频重生次数:    short: { 过度1:0, talk1:0, talk2:0, listen1:0, listen2:0, 过度2:0 }（每项上限 1）
                  long:  { idle主视频:0, video1:0…videoN:0 }（每项上限 1）
 ```
@@ -266,11 +266,11 @@ EOF
 ```
 询问用户：
 ├── 动作短视频 → 短视频分支（时长固定：listen/talk 3s，过度 3s，无需选择）
-└── 剧情长视频（5～15 秒）→ 询问时长 → 长视频分支
+└── 剧情长视频 → 长视频分支（时长由 agent 自动决定，5～10s）
 ```
 ```bash
-# 仅长视频分支需赋值
-DURATION=[用户选择的秒数]
+# 长视频分支：agent 根据角色设定复杂度自动选定时长（5～10s），无需询问用户
+DURATION=[agent 自动决定的秒数，范围 5～10]
 ```
 
 ---
@@ -398,12 +398,9 @@ EOF
 
 ### Long Video Branch
 
-```
-├── 5～10 秒（含 10 秒）→ 生成 10 条（video1～video10.mp4）
-└── 11～15 秒 → 生成 5 条（video1～video5.mp4）
-```
+固定生成 10 条 story 视频（video1～video10.mp4），时长由 agent 根据角色设定复杂度自动决定（5～10s）。
 
-无论用户选择何种时长，**始终额外生成 1 条 idle主视频**（10s，transition 首尾帧一致，可循环播放）。
+**始终额外生成 1 条 idle主视频**（10s，transition 首尾帧一致，可循环播放）。
 
 **生成 prompt 前，先询问用户：**
 ```
@@ -413,21 +410,17 @@ EOF
 - 用户提供描述 → 将其融入 10 条动作描述中（固定前缀不变，只调整动作内容部分）
 - 用户跳过 → 完全根据人物背景设定自动生成
 
-Claude 读取 `output/$CHAR_NAME/${CHAR_NAME}_设定.txt`，**始终自动生成 10 条**动作描述 prompt（不展示给用户）。每条描述一个独立动作或情绪片段。
-
-- **5～10 秒（N=10）**：全部使用 10 条 prompt
-- **11～15 秒（N=5）**：从 10 条 prompt 中随机抽取 5 条使用
+Claude 读取 `output/$CHAR_NAME/${CHAR_NAME}_设定.txt`，**自动生成 10 条**动作描述 prompt（不展示给用户）。每条描述一个独立动作或情绪片段。同时根据角色设定复杂度自动选定 `$DURATION`（5～10s 之间的整数）。
 
 ```bash
 CHAR_IMG="output/$CHAR_NAME/image/character.png"
 
-# 根据时长确定生成数量（≤10 秒生成 10 条，>10 秒生成 5 条）
-if [ "$DURATION" -le 10 ]; then N=10; else N=5; fi
-
 # 固定前缀
 FIXED_PREFIX="保持人物形象一致性，保持场景不变，保持竖屏结构"
 
-# Claude 始终生成 10 条动作描述，拼接固定前缀后存入数组
+# Claude 生成 10 条动作描述，并自动决定 DURATION（5～10s）
+DURATION=[agent 自动决定]
+
 ALL_PROMPTS=(
   "${FIXED_PREFIX}，[动作描述1]"
   "${FIXED_PREFIX}，[动作描述2]"
@@ -441,26 +434,15 @@ ALL_PROMPTS=(
   "${FIXED_PREFIX}，[动作描述10]"
 )
 
-# N=10 时使用全部；N=5 时随机抽取 5 条
-if [ "$N" -eq 5 ]; then
-  SELECTED_PROMPTS=($(python3 -c "
-import random, sys
-prompts = sys.argv[1:]
-print('\n'.join(random.sample(prompts, 5)))
-" "${ALL_PROMPTS[@]}"))
-else
-  SELECTED_PROMPTS=("${ALL_PROMPTS[@]}")
-fi
-
 # Claude 根据人设自动生成 idle主视频 prompt（不展示给用户）
 # 要求：可循环播放的待机动作，与人物背景设定一致
 IDLE_MAIN_PROMPT="${FIXED_PREFIX}，[根据人设生成的可循环待机动作描述]"
 
-# 并行提交 N+1 个任务（含 idle主视频）
+# 并行提交 11 个任务（10 条 story + idle主视频）
 VIDEO_IDS=()
-for i in "${!SELECTED_PROMPTS[@]}"; do
+for i in "${!ALL_PROMPTS[@]}"; do
   VID_ID=$(pixverse create transition --images "$CHAR_IMG" "$CHAR_IMG" \
-    --prompt "${SELECTED_PROMPTS[$i]}" --quality 1080p --duration $DURATION --no-wait --json | jq -r '.video_id')
+    --prompt "${ALL_PROMPTS[$i]}" --quality 1080p --duration $DURATION --no-wait --json | jq -r '.video_id')
   VIDEO_IDS+=("$VID_ID")
 done
 
