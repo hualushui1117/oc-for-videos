@@ -59,7 +59,7 @@ brew install ffmpeg       # macOS；Linux: apt install ffmpeg
 视频时长:        short: 固定（talk/listen 5s，过度 3s）
                  long:  [用户选择的秒数]
 视频重生次数:    short: { 过度1:0, talk1:0, talk2:0, listen1:0, listen2:0, 过度2:0 }（每项上限 1）
-                 long:  { idel主视频:0, video1:0…videoN:0 }（每项上限 1）
+                 long:  { idle主视频:0, video1:0…videoN:0 }（每项上限 1）
 ```
 
 bash 变量：
@@ -403,7 +403,7 @@ EOF
 └── 11～15 秒 → 生成 5 条（video1～video5.mp4）
 ```
 
-无论用户选择何种时长，**始终额外生成 1 条 idel主视频**（10s，transition 首尾帧一致，可循环播放）。
+无论用户选择何种时长，**始终额外生成 1 条 idle主视频**（10s，transition 首尾帧一致，可循环播放）。
 
 Claude 读取 `output/$CHAR_NAME/${CHAR_NAME}_设定.txt`，**始终自动生成 10 条**动作描述 prompt（不展示给用户）。每条描述一个独立动作或情绪片段。
 
@@ -444,11 +444,11 @@ else
   SELECTED_PROMPTS=("${ALL_PROMPTS[@]}")
 fi
 
-# Claude 根据人设自动生成 idel主视频 prompt（不展示给用户）
+# Claude 根据人设自动生成 idle主视频 prompt（不展示给用户）
 # 要求：可循环播放的待机动作，与人物背景设定一致
 IDLE_MAIN_PROMPT="${FIXED_PREFIX}，[根据人设生成的可循环待机动作描述]"
 
-# 并行提交 N+1 个任务（含 idel主视频）
+# 并行提交 N+1 个任务（含 idle主视频）
 VIDEO_IDS=()
 for i in "${!SELECTED_PROMPTS[@]}"; do
   VID_ID=$(pixverse create transition --images "$CHAR_IMG" "$CHAR_IMG" \
@@ -472,7 +472,7 @@ done
 
 TMP=$(mktemp -d)
 pixverse asset download "$IDLE_MAIN_ID" --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/idel主视频.mp4"
+mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/idle主视频.mp4"
 rm -rf "$TMP"
 ```
 
@@ -485,7 +485,7 @@ rm -rf "$TMP"
    ├── [角色名]_设定.txt
    ├── image/character.png
    └── videos/
-       ├── idel主视频.mp4（10s 循环待机）
+       ├── idle主视频.mp4（10s 循环待机）
        └── video1.mp4 / video2.mp4 / … / videoN.mp4
 
 请查看视频，有不满意的可以告诉我重新生成（每个视频最多重生 1 次）。
@@ -551,7 +551,7 @@ output/[角色名]/
 ├── image/
 │   └── character.png
 └── videos/
-    ├── idel主视频.mp4（10s，循环待机）
+    ├── idle主视频.mp4（10s，循环待机）
     └── video1.mp4 / video2.mp4 / … / videoN.mp4
 ```
 
