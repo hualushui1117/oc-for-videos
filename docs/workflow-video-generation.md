@@ -24,7 +24,7 @@
 进入视频生成阶段前，询问用户：
 
 > "你想生成哪种类型的视频？"
-> - **动作短视频**：过度1（前过度，3s）→ talk/listen 各 2 条（5s）→ 过度2（后过度，3s），共 6 条，**无需选择时长**
+> - **动作短视频**：过度1（前过度，3s）→ talk/listen 各 2 条（3s）→ 过度2（后过度，3s），共 6 条，**无需选择时长**
 > - **剧情长视频**（5～15 秒）：根据角色设定自动生成剧情动作，数量按时长决定
 
 ```
@@ -51,10 +51,10 @@ Step 3: 并行生成 talk1 + talk2 + listen1 + listen2 + 过度2（5 任务）
 | 文件 | 模式 | 首帧 | 尾帧 | 时长 | Prompt |
 |------|------|------|------|------|--------|
 | 过度1.mp4 | 图生视频 | 参考图 | — | 3s | 前过度（随机选 1 条）|
-| talk1.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 5s | Talk 随机变体 1 |
-| talk2.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 5s | Talk 随机变体 2 |
-| listen1.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 5s | Listen 随机变体 1 |
-| listen2.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 5s | Listen 随机变体 2 |
+| talk1.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 3s | Talk 随机变体 1 |
+| talk2.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 3s | Talk 随机变体 2 |
+| listen1.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 3s | Listen 随机变体 1 |
+| listen2.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 3s | Listen 随机变体 2 |
 | 过度2.mp4 | Transition | 前过度-尾帧图 | 参考图 | 3s | 后过度 |
 
 ### 帧提取（ffmpeg 自动）
@@ -172,8 +172,8 @@ output/
       │   └── 前过度-尾帧图.png
       └── videos/
            ├── 过度1.mp4（3s）
-           ├── talk1.mp4 / talk2.mp4（5s）
-           ├── listen1.mp4 / listen2.mp4（5s）
+           ├── talk1.mp4 / talk2.mp4（3s）
+           ├── listen1.mp4 / listen2.mp4（3s）
            └── 过度2.mp4（3s）
 ```
 

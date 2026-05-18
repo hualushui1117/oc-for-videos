@@ -56,7 +56,7 @@ brew install ffmpeg       # macOS；Linux: apt install ffmpeg
 参考图本地路径:  [下载后填入]
 图像重生次数:    0（上限 3）
 视频类型:        short / long
-视频时长:        short: 固定（talk/listen 5s，过度 3s）
+视频时长:        short: 固定（talk/listen 3s，过度 3s）
                  long:  [用户选择的秒数]
 视频重生次数:    short: { 过度1:0, talk1:0, talk2:0, listen1:0, listen2:0, 过度2:0 }（每项上限 1）
                  long:  { idle主视频:0, video1:0…videoN:0 }（每项上限 1）
@@ -265,7 +265,7 @@ EOF
 
 ```
 询问用户：
-├── 动作短视频 → 短视频分支（时长固定：listen/talk 5s，过度 3s，无需选择）
+├── 动作短视频 → 短视频分支（时长固定：listen/talk 3s，过度 3s，无需选择）
 └── 剧情长视频（5～15 秒）→ 询问时长 → 长视频分支
 ```
 ```bash
@@ -277,7 +277,7 @@ DURATION=[用户选择的秒数]
 
 ### Short Video Branch
 
-系统自动执行，**时长固定**（talk/listen 5s，过度 3s）。共生成 6 个视频。
+系统自动执行，**时长固定**（talk/listen 3s，过度 3s）。共生成 6 个视频。
 
 生成顺序：
 ```
@@ -320,19 +320,19 @@ ffmpeg -sseof -0.1 -i "output/$CHAR_NAME/videos/过度1.mp4" \
 ```bash
 TALK1_ID=$(pixverse create transition \
   --images "$FRONT_FRAME" "$FRONT_FRAME" \
-  --prompt "$TALK_P1" --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+  --prompt "$TALK_P1" --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
 
 TALK2_ID=$(pixverse create transition \
   --images "$FRONT_FRAME" "$FRONT_FRAME" \
-  --prompt "$TALK_P2" --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+  --prompt "$TALK_P2" --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
 
 LISTEN1_ID=$(pixverse create transition \
   --images "$FRONT_FRAME" "$FRONT_FRAME" \
-  --prompt "$LISTEN_P1" --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+  --prompt "$LISTEN_P1" --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
 
 LISTEN2_ID=$(pixverse create transition \
   --images "$FRONT_FRAME" "$FRONT_FRAME" \
-  --prompt "$LISTEN_P2" --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+  --prompt "$LISTEN_P2" --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
 
 # 过度2：前过度-尾帧图 → 参考图
 TRANS2_ID=$(pixverse create transition \
@@ -387,8 +387,8 @@ EOF
    │   └── 前过度-尾帧图.png
    └── videos/
        ├── 过度1.mp4（3s）
-       ├── talk1.mp4 / talk2.mp4（5s）
-       ├── listen1.mp4 / listen2.mp4（5s）
+       ├── talk1.mp4 / talk2.mp4（3s）
+       ├── listen1.mp4 / listen2.mp4（3s）
        └── 过度2.mp4（3s）
 
 请查看 6 个视频，有不满意的可以告诉我重新生成（每个视频最多重生 1 次）。
@@ -547,8 +547,8 @@ output/[角色名]/
 │   └── 前过度-尾帧图.png
 └── videos/
     ├── 过度1.mp4（3s）
-    ├── talk1.mp4 / talk2.mp4（5s）
-    ├── listen1.mp4 / listen2.mp4（5s）
+    ├── talk1.mp4 / talk2.mp4（3s）
+    ├── listen1.mp4 / listen2.mp4（3s）
     └── 过度2.mp4（3s）
 ```
 
