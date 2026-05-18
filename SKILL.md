@@ -24,15 +24,20 @@ metadata:
 
 | 工具 | 用途 |
 |------|------|
-| `pixverse` CLI | 图像生成 + 视频生成 |
+| `pixverse` CLI | 图像生成 + 视频生成（主通道） |
 | `jq` | 解析 JSON 输出 |
 | `ffmpeg` | 自动提取视频首尾帧 |
+| LibTV Python scripts | 视频生成（备用通道，PixVerse 失败时自动切换） |
 
 安装：
 ```bash
 npm install -g pixverse   # 需要 Node.js >= 20
 pixverse auth login       # OAuth 登录
 brew install ffmpeg       # macOS；Linux: apt install ffmpeg
+
+# LibTV：无需安装，脚本在 projects/libtv-skills-main/skills/libtv-skill/scripts/
+# 需配置环境变量：
+export LIBTV_ACCESS_KEY="your_access_key"
 ```
 
 ---
@@ -513,8 +518,55 @@ rm -rf "$TMP"
 | 2 | 超时 | 询问是否重试 |
 | 3 | 认证过期 | 自动触发 `pixverse auth login`；重登成功后，若存在 `.pixverse_state.json` 则从断点继续，否则重新开始 |
 | 4 | Credits 不足 | `pixverse account info --json`，提示充值 |
-| 5 | 生成失败 | 建议调整描述重试 |
+| 5 | 生成失败 | **自动切换 LibTV 备用通道**重新生成该视频（见 LibTV Fallback 章节） |
 | 6 | 参数错误 | 检查命令参数重试 |
+
+---
+
+## LibTV Fallback
+
+当 PixVerse 某个视频任务退出码为 5 时，自动用 LibTV 补生成，下载到相同路径。
+
+LibTV 脚本路径：`projects/libtv-skills-main/skills/libtv-skill/scripts/`
+
+### Fallback 流程
+
+```bash
+LIBTV_SCRIPTS="projects/libtv-skills-main/skills/libtv-skill/scripts"
+
+# Step 1：上传参考图（或前过度-尾帧图），获取 OSS URL
+UPLOAD_RESULT=$(python3 "$LIBTV_SCRIPTS/upload_file.py" "$CHAR_IMG")
+IMG_URL=$(echo "$UPLOAD_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['url'])")
+
+# Step 2：创建 session，将 prompt + 图片 URL 一起发送
+SESSION_RESULT=$(python3 "$LIBTV_SCRIPTS/create_session.py" \
+  "请生成一段视频，角色参考图：$IMG_URL，要求：[原始 prompt]，时长约 [DURATION] 秒，保持竖屏构图")
+SESSION_ID=$(echo "$SESSION_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['sessionId'])")
+
+# Step 3：轮询直到完成（每 8 秒查一次）
+while true; do
+  sleep 8
+  QUERY=$(python3 "$LIBTV_SCRIPTS/query_session.py" "$SESSION_ID")
+  STATUS=$(echo "$QUERY" | python3 -c "
+import sys, json
+msgs = json.load(sys.stdin).get('messages', [])
+assistant_msgs = [m for m in msgs if m.get('role') == 'assistant' and m.get('content')]
+print('done' if assistant_msgs else 'pending')
+")
+  [ "$STATUS" = "done" ] && break
+done
+
+# Step 4：下载到与 PixVerse 相同的目标路径
+TMP=$(mktemp -d)
+python3 "$LIBTV_SCRIPTS/download_results.py" "$SESSION_ID" --output-dir "$TMP"
+mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/[目标文件名].mp4"
+rm -rf "$TMP"
+```
+
+> - Transition 模式（首尾帧相同）：上传参考图，prompt 中说明"首尾帧一致，角色做出[动作]后回到原始姿态"  
+> - 过度1（图生视频）：上传参考图，prompt 描述角色动作方向，无首尾帧约束  
+> - LibTV 不支持精确时长控制，prompt 中写"约 Xs"作为参考  
+> - 若 `LIBTV_ACCESS_KEY` 未设置，跳过 fallback，提示用户手动配置
 
 ---
 

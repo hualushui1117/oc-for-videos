@@ -13,6 +13,10 @@ npm install -g pixverse   # Node.js >= 20
 pixverse auth login       # OAuth device flow
 jq                        # JSON parser (macOS: brew install jq)
 ffmpeg                    # Frame extraction (macOS: brew install ffmpeg)
+
+# LibTV fallback channel (optional but recommended)
+export LIBTV_ACCESS_KEY="your_access_key"   # get from liblib.tv
+# Scripts: projects/libtv-skills-main/skills/libtv-skill/scripts/
 ```
 
 ## Entry Point
