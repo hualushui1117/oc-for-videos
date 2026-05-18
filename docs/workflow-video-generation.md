@@ -14,7 +14,7 @@
 - **帧数**：24帧
 
 ### 生成数量
-- **短视频**：2 套素材（素材1 / 素材2），每套 listen + talk + 过度1 + 过度2，共 8 条；另附 6 张帧截图
+- **短视频**：过度1 + talk1 + talk2 + listen1 + listen2 + 过度2，共 6 条；另附 1 张帧截图（前过度-尾帧图）
 - **长视频**：idel主视频（固定 10s）+ story 视频（5～10 秒生成 10 条，11～15 秒生成 5 条）
 
 ---
@@ -24,7 +24,7 @@
 进入视频生成阶段前，询问用户：
 
 > "你想生成哪种类型的视频？"
-> - **动作短视频**：生成 2 套素材（素材1 / 素材2），每套含 listen + talk + 过度1 + 过度2，**无需选择时长**（listen/talk 5s，过渡 3s）
+> - **动作短视频**：过度1（前过度，3s）→ talk/listen 各 2 条（5s）→ 过度2（后过度，3s），共 6 条，**无需选择时长**
 > - **剧情长视频**（5～15 秒）：根据角色设定自动生成剧情动作，数量按时长决定
 
 ```
@@ -39,40 +39,30 @@
 ### 生成顺序
 
 ```
-Step 1: listen1 + listen2 并行（无首尾帧，5s，不同 prompt）
+Step 1: 生成 过度1（图生视频，3s，首帧=参考图，无尾帧，前过度 prompt）
     ↓
-Step 2: ffmpeg 提取 listen1 / listen2 的首帧和尾帧（共 4 张）
+Step 2: ffmpeg 提取 过度1 尾帧 → 前过度-尾帧图.png
     ↓
-Step 3: 过度1_1 + talk1 + 过度2_1 + talk2 并行（4 任务）
-    ↓
-Step 4: ffmpeg 提取 talk1 / talk2 的尾帧（共 2 张）
-    ↓
-Step 5: 过度1_2 + 过度2_2 并行
+Step 3: 并行生成 talk1 + talk2 + listen1 + listen2 + 过度2（5 任务）
 ```
 
-### 各视频规格（每套相同，两套 listen/talk prompt 不同）
+### 各视频规格
 
-| 文件 | 模式 | 首帧 | 尾帧 | 时长 |
-|------|------|------|------|------|
-| listen.mp4 | 图生视频 | 用户参考图 | — | 5s |
-| 过度1.mp4 | Transition | 用户参考图 | listen首帧 | 3s |
-| talk.mp4 | 图生视频 | listen尾帧 | — | 5s |
-| 过度2.mp4 | Transition | talk尾帧 | 用户参考图 | 3s |
+| 文件 | 模式 | 首帧 | 尾帧 | 时长 | Prompt |
+|------|------|------|------|------|--------|
+| 过度1.mp4 | 图生视频 | 参考图 | — | 3s | 前过度（随机选 1 条）|
+| talk1.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 5s | Talk 随机变体 1 |
+| talk2.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 5s | Talk 随机变体 2 |
+| listen1.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 5s | Listen 随机变体 1 |
+| listen2.mp4 | Transition | 前过度-尾帧图 | 前过度-尾帧图 | 5s | Listen 随机变体 2 |
+| 过度2.mp4 | Transition | 前过度-尾帧图 | 参考图 | 3s | 后过度 |
 
 ### 帧提取（ffmpeg 自动）
 
-**Step 2**：从两套 listen 提取首尾帧：
+**Step 2**：从 `过度1.mp4` 提取尾帧：
 ```bash
-ffmpeg -i "output/[角色名]/videos/素材1/listen.mp4" -vframes 1 "output/[角色名]/image/素材1_listen首帧.png"
-ffmpeg -sseof -0.1 -i "output/[角色名]/videos/素材1/listen.mp4" -update 1 -vframes 1 "output/[角色名]/image/素材1_listen尾帧.png"
-ffmpeg -i "output/[角色名]/videos/素材2/listen.mp4" -vframes 1 "output/[角色名]/image/素材2_listen首帧.png"
-ffmpeg -sseof -0.1 -i "output/[角色名]/videos/素材2/listen.mp4" -update 1 -vframes 1 "output/[角色名]/image/素材2_listen尾帧.png"
-```
-
-**Step 4**：从两套 talk 提取尾帧：
-```bash
-ffmpeg -sseof -0.1 -i "output/[角色名]/videos/素材1/talk.mp4" -update 1 -vframes 1 "output/[角色名]/image/素材1_talk尾帧.png"
-ffmpeg -sseof -0.1 -i "output/[角色名]/videos/素材2/talk.mp4" -update 1 -vframes 1 "output/[角色名]/image/素材2_talk尾帧.png"
+ffmpeg -sseof -0.1 -i "output/[角色名]/videos/过度1.mp4" \
+  -update 1 -vframes 1 "output/[角色名]/image/前过度-尾帧图.png"
 ```
 
 ### 工作流链路
@@ -80,49 +70,36 @@ ffmpeg -sseof -0.1 -i "output/[角色名]/videos/素材2/talk.mp4" -update 1 -vf
 ```
 [图像生成阶段] ─→ 用户确认参考图
                   │
-      ┌───────────┴───────────┐
-      ↓                       ↓
-  Step 1: listen1（5s）   Step 1: listen2（5s）
-      │                       │
-      └───────────┬───────────┘
                   ↓
-      Step 2: ffmpeg 提取 listen1/2 首尾帧
+         Step 1: 过度1（图生视频，3s）
                   │
-  ┌───────────────┼───────────────┐
-  ↓       ↓       ↓       ↓
-过度1_1  talk1  过度2_1  talk2
- (3s)   (5s)   (3s)    (5s)
-  │       │       │       │
-  └───────┴───────┴───────┘
                   ↓
-      Step 4: ffmpeg 提取 talk1/2 尾帧
+         Step 2: ffmpeg 提取 过度1 尾帧 → 前过度-尾帧图.png
                   │
-           ┌──────┴──────┐
-           ↓             ↓
-        过度1_2        过度2_2
-         (3s)          (3s)
-           │             │
-           └──────┬──────┘
-                  ↓
-     [生成完毕，展示 8 个视频（2 套素材）]
+      ┌───────────┼───────────┬───────────┬───────────┐
+      ↓           ↓           ↓           ↓           ↓
+   talk1        talk2      listen1     listen2      过度2
+  (5s,tr)      (5s,tr)     (5s,tr)    (5s,tr)     (3s,tr)
+      │           │           │           │           │
+      └───────────┴───────────┴───────────┴───────────┘
+                              ↓
+                   [生成完毕，展示 6 个视频]
 ```
 
 ### 用户交互
 
 - **视频生成过程**：全程自动执行，无需用户介入
-- **结果展示**：生成完毕后，展示 2 套素材共 8 个视频和 6 张帧截图
+- **结果展示**：生成完毕后，展示 6 个视频
 
 #### 满意度循环 — 单视频重生机制
 
 ```
-展示 8 个视频（素材1 + 素材2）
+展示 6 个视频
  │
  ├── 用户满意 ──────────────────→ 完成
  │
  └── 用户不满意（有具体反馈）
-      └── 对单个视频重生
-           ├── 每个视频最多重生 1 次
-           └── 重生完成 → 展示更新后的视频
+      └── 对单个视频重生（每个最多 ×1）
 ```
 
 ---
@@ -183,15 +160,12 @@ output/
       ├── [角色名]_设定.txt
       ├── image/
       │   ├── character.png
-      │   ├── 素材1_listen首帧.png / 素材1_listen尾帧.png / 素材1_talk尾帧.png
-      │   └── 素材2_listen首帧.png / 素材2_listen尾帧.png / 素材2_talk尾帧.png
+      │   └── 前过度-尾帧图.png
       └── videos/
-           ├── 素材1/
-           │   ├── listen.mp4 / talk.mp4
-           │   └── 过度1.mp4 / 过度2.mp4
-           └── 素材2/
-               ├── listen.mp4 / talk.mp4
-               └── 过度1.mp4 / 过度2.mp4
+           ├── 过度1.mp4（3s）
+           ├── talk1.mp4 / talk2.mp4（5s）
+           ├── listen1.mp4 / listen2.mp4（5s）
+           └── 过度2.mp4（3s）
 ```
 
 **长视频：**

@@ -56,10 +56,9 @@ brew install ffmpeg       # macOS；Linux: apt install ffmpeg
 参考图本地路径:  [下载后填入]
 图像重生次数:    0（上限 3）
 视频类型:        short / long
-视频时长:        short: 固定（listen/talk 5s，过度 3s）
+视频时长:        short: 固定（talk/listen 5s，过度 3s）
                  long:  [用户选择的秒数]
-视频重生次数:    short: { 素材1_listen:0, 素材1_talk:0, 素材1_过度1:0, 素材1_过度2:0,
-                          素材2_listen:0, 素材2_talk:0, 素材2_过度1:0, 素材2_过度2:0 }（每项上限 1）
+视频重生次数:    short: { 过度1:0, talk1:0, talk2:0, listen1:0, listen2:0, 过度2:0 }（每项上限 1）
                  long:  { idel主视频:0, video1:0…videoN:0 }（每项上限 1）
 ```
 
@@ -278,136 +277,103 @@ DURATION=[用户选择的秒数]
 
 ### Short Video Branch
 
-系统自动执行，**时长固定**（listen / talk 5s，过度 3s）。生成 **2 套独立素材**（素材1 / 素材2），每套包含：listen + talk + 过度1 + 过度2。两套 listen 使用不同 prompt，两套 talk 使用不同 prompt。
+系统自动执行，**时长固定**（talk/listen 5s，过度 3s）。共生成 6 个视频。
 
 生成顺序：
 ```
-Step 1: listen1 + listen2 并行（无首尾帧模式，5s）
-Step 2: ffmpeg 提取 listen 首尾帧（共 4 张）
-Step 3: 过度1_1 + talk1 + 过度2_1 + talk2 并行
-Step 4: ffmpeg 提取 talk 尾帧（共 2 张）
-Step 5: 过度1_2 + 过度2_2 并行
+Step 1: 生成 过度1（图生视频，3s，首帧=参考图，无尾帧，前过度 prompt）
+Step 2: ffmpeg 提取 过度1 尾帧 → 前过度-尾帧图.png
+Step 3: 并行生成 talk1 + talk2 + listen1 + listen2 + 过度2（5 个任务）
 ```
 
-#### Step 1：并行生成 listen1 + listen2
+#### Step 1：生成 过度1
 
 ```bash
 CHAR_IMG="output/$CHAR_NAME/image/character.png"
-mkdir -p "output/$CHAR_NAME/videos/素材1" "output/$CHAR_NAME/videos/素材2" "output/$CHAR_NAME/image"
+mkdir -p "output/$CHAR_NAME/videos" "output/$CHAR_NAME/image"
 
-LISTEN1_ID=$(pixverse create video \
-  --image "$CHAR_IMG" --prompt "$LISTEN_P1" \
-  --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
-
-LISTEN2_ID=$(pixverse create video \
-  --image "$CHAR_IMG" --prompt "$LISTEN_P2" \
-  --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
-
-for ID in $LISTEN1_ID $LISTEN2_ID; do pixverse task wait $ID --json; done
-
-TMP=$(mktemp -d)
-pixverse asset download "$LISTEN1_ID" --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/素材1/listen.mp4"; rm -rf "$TMP"
-
-TMP=$(mktemp -d)
-pixverse asset download "$LISTEN2_ID" --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/素材2/listen.mp4"; rm -rf "$TMP"
-```
-
-#### Step 2：ffmpeg 提取 listen 首尾帧
-
-```bash
-ffmpeg -i "output/$CHAR_NAME/videos/素材1/listen.mp4" \
-  -vframes 1 "output/$CHAR_NAME/image/素材1_listen首帧.png"
-ffmpeg -sseof -0.1 -i "output/$CHAR_NAME/videos/素材1/listen.mp4" \
-  -update 1 -vframes 1 "output/$CHAR_NAME/image/素材1_listen尾帧.png"
-
-ffmpeg -i "output/$CHAR_NAME/videos/素材2/listen.mp4" \
-  -vframes 1 "output/$CHAR_NAME/image/素材2_listen首帧.png"
-ffmpeg -sseof -0.1 -i "output/$CHAR_NAME/videos/素材2/listen.mp4" \
-  -update 1 -vframes 1 "output/$CHAR_NAME/image/素材2_listen尾帧.png"
-```
-
-#### Step 3：并行生成 过度1_1 + talk1 + 过度2_1 + talk2
-
-```bash
-# 素材1：过度1（参考图 → listen1首帧）
-S1_TR1_ID=$(pixverse create transition \
-  --images "$CHAR_IMG" "output/$CHAR_NAME/image/素材1_listen首帧.png" \
+TRANS1_ID=$(pixverse create video \
+  --image "$CHAR_IMG" \
+  --prompt "$QIAN_GUODU_P" \
   --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
 
-# 素材1：talk（首帧=listen1尾帧，无尾帧）
-S1_TALK_ID=$(pixverse create video \
-  --image "output/$CHAR_NAME/image/素材1_listen尾帧.png" --prompt "$TALK_P1" \
-  --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+pixverse task wait $TRANS1_ID --json
 
-# 素材2：过度1（参考图 → listen2首帧）
-S2_TR1_ID=$(pixverse create transition \
-  --images "$CHAR_IMG" "output/$CHAR_NAME/image/素材2_listen首帧.png" \
-  --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
+TMP=$(mktemp -d)
+pixverse asset download "$TRANS1_ID" --dest "$TMP" --json
+mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/过度1.mp4"; rm -rf "$TMP"
+```
 
-# 素材2：talk（首帧=listen2尾帧，无尾帧）
-S2_TALK_ID=$(pixverse create video \
-  --image "output/$CHAR_NAME/image/素材2_listen尾帧.png" --prompt "$TALK_P2" \
-  --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+> `$QIAN_GUODU_P`：从 `prompt.md` 前过度部分随机选取 1 条。
+
+#### Step 2：ffmpeg 提取 过度1 尾帧
+
+```bash
+FRONT_FRAME="output/$CHAR_NAME/image/前过度-尾帧图.png"
+
+ffmpeg -sseof -0.1 -i "output/$CHAR_NAME/videos/过度1.mp4" \
+  -update 1 -vframes 1 "$FRONT_FRAME"
+```
+
+#### Step 3：并行生成 talk1 + talk2 + listen1 + listen2 + 过度2
+
+```bash
+TALK1_ID=$(pixverse create transition \
+  --images "$FRONT_FRAME" "$FRONT_FRAME" \
+  --prompt "$TALK_P1" --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+
+TALK2_ID=$(pixverse create transition \
+  --images "$FRONT_FRAME" "$FRONT_FRAME" \
+  --prompt "$TALK_P2" --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+
+LISTEN1_ID=$(pixverse create transition \
+  --images "$FRONT_FRAME" "$FRONT_FRAME" \
+  --prompt "$LISTEN_P1" --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+
+LISTEN2_ID=$(pixverse create transition \
+  --images "$FRONT_FRAME" "$FRONT_FRAME" \
+  --prompt "$LISTEN_P2" --quality 1080p --duration 5 --no-wait --json | jq -r '.video_id')
+
+# 过度2：前过度-尾帧图 → 参考图
+TRANS2_ID=$(pixverse create transition \
+  --images "$FRONT_FRAME" "$CHAR_IMG" \
+  --prompt "$HOU_GUODU_P" --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
 
 # 写入断点
 cat > .pixverse_state.json << EOF
 { "phase": "videos_submitted", "character_name": "$CHAR_NAME", "video_type": "short",
-  "video_ids": { "s1_tr1":"$S1_TR1_ID","s1_talk":"$S1_TALK_ID",
-                 "s2_tr1":"$S2_TR1_ID","s2_talk":"$S2_TALK_ID" } }
+  "video_ids": { "talk1":"$TALK1_ID","talk2":"$TALK2_ID",
+                 "listen1":"$LISTEN1_ID","listen2":"$LISTEN2_ID",
+                 "trans2":"$TRANS2_ID" } }
 EOF
 
-for ID in $S1_TR1_ID $S1_TALK_ID $S2_TR1_ID $S2_TALK_ID; do
+for ID in $TALK1_ID $TALK2_ID $LISTEN1_ID $LISTEN2_ID $TRANS2_ID; do
   pixverse task wait $ID --json
 done
 
-TMP=$(mktemp -d); pixverse asset download "$S1_TR1_ID"  --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/素材1/过度1.mp4"; rm -rf "$TMP"
+TMP=$(mktemp -d); pixverse asset download "$TALK1_ID"   --dest "$TMP" --json
+mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/talk1.mp4"; rm -rf "$TMP"
 
-TMP=$(mktemp -d); pixverse asset download "$S1_TALK_ID" --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/素材1/talk.mp4"; rm -rf "$TMP"
+TMP=$(mktemp -d); pixverse asset download "$TALK2_ID"   --dest "$TMP" --json
+mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/talk2.mp4"; rm -rf "$TMP"
 
-TMP=$(mktemp -d); pixverse asset download "$S2_TR1_ID"  --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/素材2/过度1.mp4"; rm -rf "$TMP"
+TMP=$(mktemp -d); pixverse asset download "$LISTEN1_ID" --dest "$TMP" --json
+mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/listen1.mp4"; rm -rf "$TMP"
 
-TMP=$(mktemp -d); pixverse asset download "$S2_TALK_ID" --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/素材2/talk.mp4"; rm -rf "$TMP"
-```
+TMP=$(mktemp -d); pixverse asset download "$LISTEN2_ID" --dest "$TMP" --json
+mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/listen2.mp4"; rm -rf "$TMP"
 
-#### Step 4：ffmpeg 提取 talk 尾帧
-
-```bash
-ffmpeg -sseof -0.1 -i "output/$CHAR_NAME/videos/素材1/talk.mp4" \
-  -update 1 -vframes 1 "output/$CHAR_NAME/image/素材1_talk尾帧.png"
-
-ffmpeg -sseof -0.1 -i "output/$CHAR_NAME/videos/素材2/talk.mp4" \
-  -update 1 -vframes 1 "output/$CHAR_NAME/image/素材2_talk尾帧.png"
-```
-
-#### Step 5：并行生成 过度1_2 + 过度2_2
-
-```bash
-S1_TR2_ID=$(pixverse create transition \
-  --images "output/$CHAR_NAME/image/素材1_talk尾帧.png" "$CHAR_IMG" \
-  --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
-
-S2_TR2_ID=$(pixverse create transition \
-  --images "output/$CHAR_NAME/image/素材2_talk尾帧.png" "$CHAR_IMG" \
-  --quality 1080p --duration 3 --no-wait --json | jq -r '.video_id')
-
-for ID in $S1_TR2_ID $S2_TR2_ID; do pixverse task wait $ID --json; done
-
-TMP=$(mktemp -d); pixverse asset download "$S1_TR2_ID" --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/素材1/过度2.mp4"; rm -rf "$TMP"
-
-TMP=$(mktemp -d); pixverse asset download "$S2_TR2_ID" --dest "$TMP" --json
-mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/素材2/过度2.mp4"; rm -rf "$TMP"
+TMP=$(mktemp -d); pixverse asset download "$TRANS2_ID"  --dest "$TMP" --json
+mv "$TMP"/*.mp4 "output/$CHAR_NAME/videos/过度2.mp4"; rm -rf "$TMP"
 
 cat > .pixverse_state.json << EOF
 { "phase": "videos_done", "character_name": "$CHAR_NAME", "video_type": "short" }
 EOF
 ```
+
+> `$TALK_P1` / `$TALK_P2`：从 `prompt.md` Talk 部分随机选取 2 条不同变体。  
+> `$LISTEN_P1` / `$LISTEN_P2`：从 `prompt.md` Listen 部分随机选取 2 条不同变体。  
+> `$HOU_GUODU_P`：从 `prompt.md` 后过度部分选取 1 条。
 
 ### Display Results (Short)
 
@@ -418,17 +384,14 @@ EOF
    ├── [角色名]_设定.txt
    ├── image/
    │   ├── character.png
-   │   ├── 素材1_listen首帧.png / 素材1_listen尾帧.png / 素材1_talk尾帧.png
-   │   └── 素材2_listen首帧.png / 素材2_listen尾帧.png / 素材2_talk尾帧.png
+   │   └── 前过度-尾帧图.png
    └── videos/
-       ├── 素材1/
-       │   ├── listen.mp4 / talk.mp4
-       │   ├── 过度1.mp4 / 过度2.mp4
-       └── 素材2/
-           ├── listen.mp4 / talk.mp4
-           └── 过度1.mp4 / 过度2.mp4
+       ├── 过度1.mp4（3s）
+       ├── talk1.mp4 / talk2.mp4（5s）
+       ├── listen1.mp4 / listen2.mp4（5s）
+       └── 过度2.mp4（3s）
 
-请查看 8 个视频（2 套素材），有不满意的可以告诉我重新生成（每个视频最多重生 1 次）。
+请查看 6 个视频，有不满意的可以告诉我重新生成（每个视频最多重生 1 次）。
 ```
 
 ---
@@ -573,15 +536,12 @@ output/[角色名]/
 ├── [角色名]_设定.txt
 ├── image/
 │   ├── character.png
-│   ├── 素材1_listen首帧.png / 素材1_listen尾帧.png / 素材1_talk尾帧.png
-│   └── 素材2_listen首帧.png / 素材2_listen尾帧.png / 素材2_talk尾帧.png
+│   └── 前过度-尾帧图.png
 └── videos/
-    ├── 素材1/
-    │   ├── listen.mp4 / talk.mp4
-    │   └── 过度1.mp4 / 过度2.mp4
-    └── 素材2/
-        ├── listen.mp4 / talk.mp4
-        └── 过度1.mp4 / 过度2.mp4
+    ├── 过度1.mp4（3s）
+    ├── talk1.mp4 / talk2.mp4（5s）
+    ├── listen1.mp4 / listen2.mp4（5s）
+    └── 过度2.mp4（3s）
 ```
 
 **长视频：**
